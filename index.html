@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2D6A4F">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<title>Kindred</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F3F5F0,#121815);--card:light-dark(#fff,#1B231F);--ink:light-dark(#18211C,#E8EEEA);--muted:light-dark(#56615A,#A3B0A8);
+--line:light-dark(#DCE3DE,#2C3731);--green:light-dark(#2D6A4F,#6FC29A);--on:light-dark(#fff,#0E1A14);--gs:light-dark(#E3EEE7,#1F3329);--gi:light-dark(#1F4D39,#BFE6D0);--os:light-dark(#FBEBDD,#3A2717);--oi:light-dark(#7A3A0E,#F5C9A3)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.app{max-width:560px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header{padding:18px 20px 4px;font-weight:700;font-size:22px}header span{font-size:12px;color:var(--oi);background:var(--os);padding:3px 9px;border-radius:999px;margin-left:8px;vertical-align:3px}
+main{flex:1;padding:12px 20px 28px;display:flex;flex-direction:column;gap:14px}
+h1{font-size:30px;line-height:1.1;margin:0}h2{font-size:18px;margin:0}
+.sub,.small{color:var(--muted);font-size:14px;margin:0}
+.card{background:var(--card);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;gap:10px;align-items:center}.grow{flex:1}
+.av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:600;background:var(--os);color:var(--oi);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:42px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px}
+.chip[aria-pressed=true]{background:var(--green);border-color:var(--green);color:var(--on)}
+.btn{min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:500}
+.btn.p{background:var(--green);border-color:var(--green);color:var(--on);font-weight:600}
+.btn:active,.chip:active{transform:scale(.97)}
+:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+label{font-size:14px;font-weight:600;display:block;margin-bottom:6px}
+input,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea{min-height:120px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.box{border-radius:12px;padding:12px}.g{background:var(--gs);color:var(--gi)}.o{background:var(--os);color:var(--oi)}.box p{margin:0}
+.pill{font-size:12px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--gs);color:var(--gi)}
+.body{white-space:pre-wrap;margin:0}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}
+.err{color:light-dark(#A32D2D,#F09595);font-size:14px;margin:0}
+nav{position:sticky;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom,0px)}
+nav a{display:flex;align-items:center;justify-content:center;min-height:60px;font-size:14px;color:var(--muted);text-decoration:none}
+nav a[aria-current=page]{color:var(--green);font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+<header>Kindred<span>beta</span></header>
+<main id="main"><p class="empty">Loading…</p></main>
+<nav id="nav" hidden><a href="#letters">Letters</a><a href="#swap">Swap</a><a href="#nearby">Nearby</a><a href="#you">You</a></nav>
+</div>
+<script>
+{
+const SKILLS=['Python basics','Excel','Home cooking','Hindi','Marathi','English speaking','Photography','Cycling repair','Tabla','Guitar','Pottery','Gardening','Sketching','Yoga'];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ini=n=>String(n||'?').split(/\s+/).map(w=>w[0]||'').join('').slice(0,2).toUpperCase();
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
+const S={token:store.get('kindred-token'),me:null,draft:{name:'',area:'',bio:'',teach:[],learn:[]},err:'',open:null};
+const $m=document.getElementById('main');
+async function api(method,path,body){
+ const r=await fetch(path,{method,headers:{'Content-Type':'application/json',...(S.token?{Authorization:'Bearer '+S.token}:{})},body:body?JSON.stringify(body):undefined});
+ const j=await r.json().catch(()=>({error:'Server error.'}));
+ if(r.status===401){S.token=null;store.set('kindred-token',null);S.me=null}
+ if(!r.ok)throw new Error(j.error||'Something went wrong.');return j}
+const view=()=>(location.hash||'#letters').slice(1);
+function setNav(){document.getElementById('nav').hidden=!S.me;document.querySelectorAll('nav a').forEach(a=>{if(a.hash==='#'+view())a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+const errHtml=()=>S.err?`<p class="err" role="alert">${esc(S.err)}</p>`:'';
+
+function chips(k){const d=S.draft[k];return '<div class="chips">'+[...new Set([...SKILLS,...d])].map(s=>`<button class="chip" data-act="chip" data-k="${k}" data-v="${esc(s)}" aria-pressed="${d.includes(s)}">${esc(s)}</button>`).join('')+'</div>'}
+function vJoin(){const d=S.draft;return `<div><h1>${S.me?'Edit profile':'Everyone can teach something.'}</h1><p class="sub">Swap skills with people nearby. No likes, no follower counts.</p></div>
+<div class="card"><div><label for="name">Your name</label><input id="name" data-b="name" value="${esc(d.name)}" autocomplete="given-name"></div>
+<div><label for="area">Your area</label><input id="area" data-b="area" value="${esc(d.area)}" placeholder="Kothrud, Pune"></div>
+<div><label for="bio">A line about you</label><input id="bio" data-b="bio" value="${esc(d.bio)}" maxlength="140"></div></div>
+<div class="card"><h2>I can teach</h2>${chips('teach')}</div><div class="card"><h2>I want to learn</h2>${chips('learn')}</div>
+${errHtml()}<button class="btn p" data-act="join">${S.me?'Save':'Join Kindred'}</button>${S.me?'<a class="btn" style="display:grid;place-items:center;text-decoration:none" href="#you">Cancel</a>':''}`}
+
+async function vLetters(){const j=await api('GET','/api/letters');const mine=j.letters.find(l=>l.mine);const others=j.letters.filter(l=>!l.mine);
+ let h=`<div><h1>This week</h1><p class="sub">${esc(j.week)}</p></div>`;
+ h+=mine?`<div class="card"><span class="pill" style="align-self:start">Your letter</span><h2>${esc(mine.title)}</h2><p class="body">${esc(mine.body)}</p><p class="small">${j.thanks_received} learned something from this</p></div>`
+ :`<div class="card"><h2>Write this week's letter</h2><p class="small">What did you learn, try, or fail at?</p><div><label for="lt">Title</label><input id="lt" maxlength="90"></div><div><label for="lb">Letter</label><textarea id="lb" maxlength="2000"></textarea></div>${errHtml()}<button class="btn p" data-act="letter">Send letter</button></div>`;
+ if(!others.length)h+='<p class="empty">No other letters yet this week. Invite people you know.</p>';
+ for(const l of others){const o=S.open===l.user_id;h+=`<div class="card"><button class="btn" style="text-align:left;border:0;padding:0;background:none" data-act="open" data-id="${l.user_id}" aria-expanded="${o}"><div class="row"><div class="av">${esc(ini(l.name))}</div><div class="grow"><b>${esc(l.name)}</b><p class="small">${esc(l.title)}</p></div></div></button>${o?`<p class="body">${esc(l.body)}</p><button class="btn ${l.thanked?'':'p'}" data-act="thank" data-id="${l.user_id}">${l.thanked?'You learned something ✓':'I learned something'}</button>`:''}</div>`}
+ return h}
+
+async function vSwap(){const j=await api('GET','/api/matches');let h=`<div><h1>Skill swap</h1><p class="sub">You teach an hour, you learn an hour.</p></div>`;
+ if(!j.matches.length)h+='<p class="empty">No matches yet. They appear when someone wants what you teach, or teaches what you want.</p>';
+ for(const m of j.matches)h+=`<div class="card"><div class="row"><div class="av">${esc(ini(m.name))}</div><div class="grow"><b>${esc(m.name)}</b><p class="small">${esc(m.area)}</p></div>${m.two_way?'<span class="pill">Two-way</span>':''}</div>
+ <div class="two"><div class="box g"><p class="small" style="color:inherit">You teach</p><p><b>${esc(m.you_teach.join(', ')||'—')}</b></p></div><div class="box o"><p class="small" style="color:inherit">They teach</p><p><b>${esc(m.they_teach.join(', ')||'—')}</b></p></div></div>${m.bio?`<p class="small">${esc(m.bio)}</p>`:''}</div>`;
+ return h}
+
+async function vNearby(){const j=await api('GET','/api/events');const today=new Date().toLocaleDateString('en-CA');
+ let h=`<div><h1>Near you</h1><p class="sub">Meetups from people here</p></div>`;
+ for(const e of j.events)h+=`<div class="card"><b>${esc(e.title)}</b><p class="small">${esc(e.day)} ${esc(e.time)} · ${esc(e.place)} · ${e.going} going · by ${esc(e.host)}</p><div class="row"><button class="btn grow ${e.me_going?'p':''}" data-act="rsvp" data-id="${e.id}">${e.me_going?'Going ✓':'I’ll come'}</button>${e.mine?`<button class="btn" data-act="cancel" data-id="${e.id}">Cancel</button>`:''}</div></div>`;
+ if(!j.events.length)h+='<p class="empty">No meetups yet. Host the first one.</p>';
+ h+=`<div class="card"><h2>Host a meetup</h2><div><label for="et">What</label><input id="et" maxlength="80" placeholder="Repair café"></div><div class="two"><div><label for="ed">Date</label><input id="ed" type="date" min="${today}"></div><div><label for="eh">Time</label><input id="eh" type="time"></div></div><div><label for="ep">Where</label><input id="ep" maxlength="80" placeholder="Community hall"></div>${errHtml()}<button class="btn p" data-act="host">Post meetup</button></div>`;
+ return h}
+
+function vYou(){const m=S.me;return `<div class="row"><div class="av" style="width:56px;height:56px;background:var(--green);color:var(--on)">${esc(ini(m.name))}</div><div><h1 style="font-size:26px">${esc(m.name)}</h1><p class="small">${esc(m.area)}</p></div></div>
+<div class="card"><p class="small">Teaches</p><div class="chips">${m.teach.map(s=>`<span class="pill">${esc(s)}</span>`).join('')}</div><p class="small">Learning</p><div class="chips">${m.learn.map(s=>`<span class="pill" style="background:var(--os);color:var(--oi)">${esc(s)}</span>`).join('')}</div><button class="btn" data-act="edit">Edit profile</button></div>
+<div class="card"><h2>Add to your home screen</h2><p class="small">Android: tap ⋮ in Chrome, then <b>Add to Home screen</b> or <b>Install app</b>.</p></div>
+<button class="btn" data-act="logout">Log out on this phone</button>`}
+
+let busy=false;
+async function render(){setNav();if(busy)return;busy=true;
+ try{if(S.token&&!S.me){try{S.me=(await api('GET','/api/me')).me}catch(e){}}
+  if(!S.me||view()==='join'){$m.innerHTML=vJoin()}
+  else{const v=view();$m.innerHTML=v==='swap'?await vSwap():v==='nearby'?await vNearby():v==='you'?vYou():await vLetters()}
+ }catch(e){$m.innerHTML=`<p class="err" role="alert">${esc(e.message)}</p><button class="btn" data-act="retry">Try again</button>`}
+ finally{busy=false;setNav()}}
+const val=id=>(document.getElementById(id)?.value||'').trim();
+document.addEventListener('input',e=>{const b=e.target.dataset.b;if(b)S.draft[b]=e.target.value});
+addEventListener('hashchange',()=>{S.err='';S.open=null;render();scrollTo(0,0)});
+const A={
+ chip(d){const L=S.draft[d.k];const i=L.indexOf(d.v);i>=0?L.splice(i,1):L.push(d.v);const y=scrollY;render().then(()=>scrollTo(0,y))},
+ async join(){try{if(S.me){S.me=(await api('PUT','/api/me',S.draft)).me;location.hash='#you'}else{const j=await api('POST','/api/join',S.draft);S.token=j.token;store.set('kindred-token',j.token);S.me=j.me;location.hash='#letters'}S.err='';render()}catch(e){S.err=e.message;render()}},
+ edit(){const m=S.me;S.draft={name:m.name,area:m.area,bio:m.bio,teach:[...m.teach],learn:[...m.learn]};location.hash='#join'},
+ async letter(){try{await api('POST','/api/letters',{title:val('lt'),body:val('lb')});S.err=''}catch(e){S.err=e.message}render()},
+ open(d){S.open=S.open==+d.id?null:+d.id;render()},
+ async thank(d){await api('POST','/api/letters/'+d.id+'/thanks').catch(()=>{});render()},
+ async rsvp(d){await api('POST','/api/events/'+d.id+'/rsvp').catch(()=>{});render()},
+ async cancel(d){await api('DELETE','/api/events/'+d.id).catch(()=>{});render()},
+ async host(){try{await api('POST','/api/events',{title:val('et'),day:val('ed'),time:val('eh'),place:val('ep')});S.err=''}catch(e){S.err=e.message}render()},
+ logout(){S.token=null;S.me=null;store.set('kindred-token',null);S.draft={name:'',area:'',bio:'',teach:[],learn:[]};location.hash='#letters';render()},
+ retry(){render()}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&A[b.dataset.act]){e.preventDefault();A[b.dataset.act](b.dataset)}});
+render();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
